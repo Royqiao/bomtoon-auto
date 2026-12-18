@@ -19,27 +19,36 @@ RECEIVER_EMAIL = os.environ.get("RECEIVER_EMAIL", "").strip()
 
 
 # ================= 邮件发送工具函数 =================
-def send_email(subject, body, image_path=None):
+def send_email(subject, body, image_path=None, retries=3):
     if not all([SENDER_EMAIL, SENDER_PASS, RECEIVER_EMAIL]):
         return False
-    try:
-        msg = MIMEMultipart()
-        msg['From'] = SENDER_EMAIL
-        msg['To'] = RECEIVER_EMAIL
-        msg['Subject'] = subject
-        msg.attach(MIMEText(body, 'plain', 'utf-8'))
-        if image_path and os.path.exists(image_path):
-            with open(image_path, 'rb') as f:
-                img = MIMEImage(f.read(), name=os.path.basename(image_path))
-                msg.attach(img)
-        with smtplib.SMTP_SSL("smtp.qq.com", 465, timeout=15) as server:
-            server.login(SENDER_EMAIL, SENDER_PASS)
-            server.sendmail(SENDER_EMAIL, [RECEIVER_EMAIL], msg.as_string())
-        print(f"✅ 邮件发送成功：{subject}")
-        return True
-    except Exception as e:
-        print(f"❌ 邮件发送失败：{e}")
-        return False
+
+    for attempt in range(1, retries + 1):
+        try:
+            msg = MIMEMultipart()
+            msg['From'] = SENDER_EMAIL
+            msg['To'] = RECEIVER_EMAIL
+            msg['Subject'] = subject
+            msg.attach(MIMEText(body, 'plain', 'utf-8'))
+
+            if image_path and os.path.exists(image_path):
+                with open(image_path, 'rb') as f:
+                    img = MIMEImage(f.read(), name=os.path.basename(image_path))
+                    msg.attach(img)
+
+            with smtplib.SMTP_SSL("smtp.qq.com", 465, timeout=20) as server:
+                server.login(SENDER_EMAIL, SENDER_PASS)
+                server.sendmail(SENDER_EMAIL, [RECEIVER_EMAIL], msg.as_string())
+
+            print(f"✅ 邮件发送成功：{subject}")
+            return True
+
+        except Exception as e:
+            print(f"❌ 第 {attempt} 次邮件发送失败：{type(e).__name__}: {repr(e)}")
+            if attempt < retries:
+                time.sleep(5 * attempt)
+
+    return False
 
 # ================= 平台 1：Bomtoon 台湾版 =================
 def task_bomtoon_tw(page):
@@ -404,7 +413,7 @@ def task_bomtoon_com(page):
 
 # ================= 主程序入口 =================
 def main():
-    send_email("测试邮件", "GitHub Actions 邮件连通性测试")
+    
     with sync_playwright() as p:
         print("🚀 启动浏览器...")
         browser = p.chromium.launch(headless=True)
