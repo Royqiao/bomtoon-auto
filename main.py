@@ -404,6 +404,7 @@ def task_bomtoon_com(page):
 
 # ================= 主程序入口 =================
 def main():
+    send_email("测试邮件", "GitHub Actions 邮件连通性测试")
     with sync_playwright() as p:
         print("🚀 启动浏览器...")
         browser = p.chromium.launch(headless=True)
